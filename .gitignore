@@ -6,6 +6,7 @@ tests/results.xml
 *.vcd
 *.fst
 *.vvp
+personal-docs/
 
 # Python
 __pycache__/
