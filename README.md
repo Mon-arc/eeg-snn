@@ -20,7 +20,8 @@ Goal: detect patterns (e.g. seizures) in public EEG data using a spiking neural 
 |---|---|
 | `make up` | Start the container (once per boot) |
 | `make sim` | Run the simulation, writes `sim/lif_neuron.vcd` |
-| `make test` | Self-checking tests: RTL vs golden model (fails on any mismatch) |
+| `make test` | Self-checking tests for every module: RTL vs golden model (fails on any mismatch) |
+| `make test-<module>` | Tests for one module, e.g. `make test-moving_avg2` |
 | `make synth` | Synthesize and show the resource count |
 | `make wave` | Open the waveform in GTKWave |
 | `make shell` | Open a shell inside the container |

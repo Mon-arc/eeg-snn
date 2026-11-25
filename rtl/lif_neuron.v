@@ -21,15 +21,21 @@ module lif_neuron #(
 );
 
     // Extra headroom bit so the add can't silently overflow.
-    wire signed [WIDTH:0] leaked     = v - (v >>> LEAK_SHIFT);
-    wire signed [WIDTH:0] integrated = leaked + in_current;
+    // v_ext / in_ext are explicit sign extensions to WIDTH+1 bits (copy the sign bit on top).
+    wire signed [WIDTH:0] v_ext      = {v[WIDTH-1], v};
+    wire signed [WIDTH:0] in_ext     = {in_current[WIDTH-1], in_current};
+    wire signed [WIDTH:0] leaked     = v_ext - (v_ext >>> LEAK_SHIFT);
+    wire signed [WIDTH:0] integrated = leaked + in_ext;
+
+    // Threshold sized to match `integrated`, so the compare is WIDTH+1 bits, not 32.
+    localparam signed [WIDTH:0] THRESH = THRESHOLD[WIDTH:0];  // model enforces THRESHOLD < 2^(WIDTH-1)
 
     always @(posedge clk) begin
         if (rst) begin
             v     <= 0;
             spike <= 1'b0;
         end else if (en) begin
-            if (integrated >= THRESHOLD) begin
+            if (integrated >= THRESH) begin
                 v     <= 0;      // reset after firing
                 spike <= 1'b1;
             end else begin

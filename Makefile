@@ -3,8 +3,11 @@
 #
 #   make up      start the container (once per boot)
 #   make sim     simulate the LIF neuron, writes sim/lif_neuron.vcd
-#   make test    self-checking cocotb tests: RTL vs Python golden model
-#   make synth   synthesize with Yosys and print a resource count
+#   make test    self-checking cocotb tests for every module: RTL vs Python golden model
+#   make test-X  tests for one module, e.g. make test-moving_avg2
+#   make synth   synthesize with Yosys and print a resource count (synth-X for one module)
+#   make lint    strict Verilator checks on all RTL
+#   make bandpass  design the bandpass filter in Python, write docs/img/bandpass.png
 #   make wave    open the waveform in GTKWave
 #   make shell   open a shell inside the container
 #   make down    stop the container
@@ -17,7 +20,11 @@ NAME      := osic
 WORKDIR   := /foss/designs/eeg-snn
 RUN       := docker exec -w $(WORKDIR) $(NAME) bash -lc
 
-.PHONY: up down shell sim test synth wave clean
+# Modules with cocotb tests (rtl/<name>.v + tests/test_<name>.py)
+DUTS      := lif_neuron moving_avg2
+
+.PHONY: up down shell sim test synth lint wave bandpass clean
+.PHONY: $(addprefix test-,$(DUTS)) $(addprefix synth-,$(DUTS))
 
 up:
 	@docker ps --format '{{.Names}}' | grep -qx $(NAME) || \
@@ -36,11 +43,27 @@ shell:
 sim:
 	@$(RUN) "iverilog -g2012 -o sim/tb_lif_neuron.vvp rtl/lif_neuron.v tb/tb_lif_neuron.v && vvp -n sim/tb_lif_neuron.vvp" 2>&1 | grep -v "^\[INFO\]"
 
+# Runs every module's tests, then fails if any module failed.
 test:
-	@$(RUN) "make -s -C tests" 2>&1 | grep -v "^\[INFO\]"
+	@failed=""; for d in $(DUTS); do $(MAKE) -s test-$$d || failed="$$failed $$d"; done; \
+	if [ -n "$$failed" ]; then echo "FAILED:$$failed"; exit 1; else echo "ALL MODULES PASSED"; fi
 
-synth:
-	@$(RUN) "yosys -q -p 'read_verilog rtl/lif_neuron.v; synth -top lif_neuron; tee -o /dev/stdout stat'" 2>&1 | grep -v "^\[INFO\]"
+# Removing sim_build/<dut> first means parameter or source changes are always picked up.
+$(addprefix test-,$(DUTS)): test-%:
+	@rm -rf tests/sim_build/$*
+	@$(RUN) "make -s -C tests DUT=$*" 2>&1 | grep -v "^\[INFO\]"
+
+# Synthesize one module and print its cell count, e.g. make synth-moving_avg2 (plain `make synth` = lif_neuron)
+synth: synth-lif_neuron
+$(addprefix synth-,$(DUTS)): synth-%:
+	@$(RUN) "yosys -q -p 'read_verilog rtl/$*.v; synth -top $*; tee -o /dev/stdout stat'" 2>&1 | grep -v "^\[INFO\]"
+
+# Strict static checks (Verilator) on every RTL file: width mismatches, unused signals, latches...
+lint:
+	@$(RUN) "for f in rtl/*.v; do verilator --lint-only -Wall \$$f && echo \"clean: \$$f\"; done" 2>&1 | grep -v "^\[INFO\]"
+
+bandpass:
+	@$(RUN) "python3 model/design_bandpass.py" 2>&1 | grep -v "^\[INFO\]"
 
 # Open the waveform in GTKWave on your desktop (via XWayland).
 # xhost only allows your own user account to connect, not everyone.
