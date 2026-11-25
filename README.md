@@ -31,12 +31,21 @@ Goal: detect patterns (e.g. seizures) in public EEG data using a spiking neural 
 - `tb/`: plain Verilog testbench (prints only).
 - `model/`: Python golden models.
 - `tests/`: cocotb self-checking tests.
-- `docs/project-options.md`: background and the two project directions (A: intracortical spike detector, B: neuromorphic seizure detector).
 - `boards/`: board-specific wrappers (pins, clocks, I/O) go here, so porting to a new FPGA means writing a new wrapper.
 - `data/`: EEG data.
 - `sim/`: simulation output.
 
 ## Next steps
-The direction is still to be chosen: see `docs/project-options.md`, section 7.
-- **A:** bandpass biquad → noise estimator → threshold → refractory FSM, on SpikeForest/MEArec data.
-- **B:** make `LEAK_SHIFT` match the seizure timescale (`>>> 8`), add line length and a vote neuron, on CHB-MIT data.
+Direction: **intracortical spike detector**. Implanted electrode arrays record many channels at ~30 kHz, far too much data to transmit wirelessly, so spikes are detected on-chip and only the events are sent (roughly 1000x less data).
+
+Planned pipeline, each block with a Python golden model and a self-checking cocotb test:
+
+```
+samples -> [bandpass 300-3000 Hz] -> [noise estimator] -> [threshold compare] -> [refractory FSM] -> events
+```
+
+1. Bandpass filter as cascaded IIR biquads (coefficients designed in Python, quantized to fixed point).
+2. Noise estimator: cheap running median of |x| (one register and a comparator per channel).
+3. Threshold at -k*sigma, plus a refractory period so one spike isn't counted twice.
+4. Score on recordings with known spike times (SpikeForest / MEArec): precision and recall.
+5. Time-multiplex one pipeline across many channels; report resources and max channel count.
