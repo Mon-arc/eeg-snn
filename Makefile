@@ -8,6 +8,7 @@
 #   make synth   synthesize with Yosys and print a resource count (synth-X for one module)
 #   make lint    strict Verilator checks on all RTL
 #   make bandpass  design the bandpass filter in Python, write docs/img/bandpass.png
+#   make fixed     measure the fixed-point filter vs the ideal one, write docs/img/bandpass_fixed.png
 #   make wave    open the waveform in GTKWave
 #   make shell   open a shell inside the container
 #   make down    stop the container
@@ -23,7 +24,7 @@ RUN       := docker exec -w $(WORKDIR) $(NAME) bash -lc
 # Modules with cocotb tests (rtl/<name>.v + tests/test_<name>.py)
 DUTS      := lif_neuron moving_avg2
 
-.PHONY: up down shell sim test synth lint wave bandpass clean
+.PHONY: up down shell sim test synth lint wave bandpass fixed clean
 .PHONY: $(addprefix test-,$(DUTS)) $(addprefix synth-,$(DUTS))
 
 up:
@@ -64,6 +65,9 @@ lint:
 
 bandpass:
 	@$(RUN) "python3 model/design_bandpass.py" 2>&1 | grep -v "^\[INFO\]"
+
+fixed:
+	@$(RUN) "python3 model/analyze_bandpass_fixed.py" 2>&1 | grep -v "^\[INFO\]"
 
 # Open the waveform in GTKWave on your desktop (via XWayland).
 # xhost only allows your own user account to connect, not everyone.
