@@ -60,8 +60,12 @@ def plot(sos, out_path):
     for edge in BAND:
         ax[0].axvline(edge, color="gray", ls="--", lw=0.8)
     ax[0].axhline(-3, color="gray", ls=":", lw=0.8)
-    for freq, label in [(10, "hum 10 Hz"), (80, "hum 80 Hz")]:
-        ax[0].annotate(label, (freq, -60), ha="center", fontsize=8)
+    _, h_hum = signal.sosfreqz(sos, worN=[10, 80], fs=FS)
+    for freq, hh in zip([10, 80], h_hum):
+        g = 20 * np.log10(abs(hh))
+        ax[0].plot(freq, g, "o", color="red", ms=4)
+        ax[0].annotate(f"hum {freq} Hz: {g:.0f} dB", (freq, g), xytext=(6, -12),
+                       textcoords="offset points", fontsize=8)
     ax[0].set(xlim=(5, FS / 2), ylim=(-80, 5), xlabel="frequency (Hz)", ylabel="gain (dB)",
               title="(a) Frequency response: 0 dB = kept, -40 dB = shrunk 100x")
     ax[0].grid(True, which="both", alpha=0.3)
