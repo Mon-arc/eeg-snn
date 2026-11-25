@@ -39,7 +39,7 @@ module moving_avg2 #(
 				y					<= 0;
 				out_valid <= 1'b0;
 			end else if (in_valid) begin
-				y <= sum[WIDTH:1];	// Explicit truncation for lint warning. Safe & tested in cocotb.
+				y <= sum[WIDTH-1:0];	// Explicit truncation for lint warning. Safe & tested in cocotb.
 				x_nm1 <= x;
 				out_valid <= 1'b1;
 			end else begin

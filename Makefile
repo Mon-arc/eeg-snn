@@ -22,7 +22,8 @@ WORKDIR   := /foss/designs/eeg-snn
 RUN       := docker exec -w $(WORKDIR) $(NAME) bash -lc
 
 # Modules with cocotb tests (rtl/<name>.v + tests/test_<name>.py)
-DUTS      := lif_neuron moving_avg2
+DUTS      := lif_neuron moving_avg2 biquad
+SIMPLE    := $(filter-out biquad,$(DUTS))   # biquad has its own rule below (two sections)
 
 .PHONY: up down shell sim test synth lint wave bandpass fixed clean
 .PHONY: $(addprefix test-,$(DUTS)) $(addprefix synth-,$(DUTS))
@@ -50,9 +51,17 @@ test:
 	if [ -n "$$failed" ]; then echo "FAILED:$$failed"; exit 1; else echo "ALL MODULES PASSED"; fi
 
 # Removing sim_build/<dut> first means parameter or source changes are always picked up.
-$(addprefix test-,$(DUTS)): test-%:
+$(addprefix test-,$(SIMPLE)): test-%:
 	@rm -rf tests/sim_build/$*
 	@$(RUN) "make -s -C tests DUT=$*" 2>&1 | grep -v "^\[INFO\]"
+
+# The biquad is tested once per filter section (each has different coefficients).
+test-biquad:
+	@rm -rf tests/sim_build/biquad_s*
+	@for s in 0 1; do \
+	  echo "--- biquad section $$s ---"; \
+	  $(RUN) "make -s -C tests DUT=biquad SECTION=$$s" 2>&1 | grep -v "^\[INFO\]" || exit 1; \
+	done
 
 # Synthesize one module and print its cell count, e.g. make synth-moving_avg2 (plain `make synth` = lif_neuron)
 synth: synth-lif_neuron
