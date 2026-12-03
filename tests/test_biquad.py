@@ -1,8 +1,9 @@
 """Self-checking cocotb tests: rtl/biquad.v must match model/bandpass_fixed.py on every cycle.
 
-Run from the project root:  make test-biquad   (tests section 0 and section 1)
-The section under test comes from BIQUAD_SECTION, set by tests/Makefile, which also passes
-that section's coefficients to the RTL as parameters.
+Run from the project root:  make test-biquad
+That runs 4 builds: sections 0 and 1, each with 16-bit and 24-bit feedback state.
+BIQUAD_SECTION and BIQUAD_STATE_BITS are set by tests/Makefile, which also passes the same
+coefficients and STATE_BITS to the RTL as parameters.
 """
 import os
 import random
@@ -18,6 +19,7 @@ from design_bandpass import make_test_signal, sos
 WIDTH = 16
 X_MIN, X_MAX = -(1 << (WIDTH - 1)), (1 << (WIDTH - 1)) - 1
 SECTION = int(os.environ.get("BIQUAD_SECTION", "0"))
+STATE_BITS = int(os.environ.get("BIQUAD_STATE_BITS", "16"))
 COEFFS = quantize_coeffs(sos)[SECTION]
 
 
@@ -25,7 +27,7 @@ class Model:
     """BiquadFixed plus the in_valid / out_valid handshake of the RTL."""
 
     def __init__(self):
-        self.bq = BiquadFixed(COEFFS, io_bits=WIDTH, state_bits=WIDTH)
+        self.bq = BiquadFixed(COEFFS, io_bits=WIDTH, state_bits=STATE_BITS)
         self.reset()
 
     def reset(self):
@@ -46,7 +48,7 @@ async def setup(dut):
         await RisingEdge(dut.clk)
     await FallingEdge(dut.clk)
     dut.rst.value = 0
-    dut._log.info(f"section {SECTION}, coefficients (b0, b1, b2, a1, a2) = {COEFFS}")
+    dut._log.info(f"section {SECTION}, STATE_BITS {STATE_BITS}, coefficients (b0, b1, b2, a1, a2) = {COEFFS}")
     return Model()
 
 
@@ -71,7 +73,7 @@ async def step(dut, model, x, in_valid=1, rst=0, cycle=0):
     await ReadOnly()
     got = read_outputs(dut)
     assert got == exp, (
-        f"section {SECTION} cycle {cycle}: x={x} in_valid={in_valid} rst={rst} -> "
+        f"section {SECTION} state {STATE_BITS}b cycle {cycle}: x={x} in_valid={in_valid} rst={rst} -> "
         f"RTL (out_valid, y)={got}, model={exp}"
     )
     await FallingEdge(dut.clk)
@@ -95,9 +97,13 @@ async def t2_step_response_worked_example(dut):
     """Input jumps to 1000 and stays. These are the numbers worked by hand in the explanation."""
     model = await setup(dut)
     ys = await run(dut, model, [1000] * 6)
-    expected = {0: [56, 239, 496, 726, 887, 974],     # low-pass: climbs toward 1000
-                1: [1000, 914, 831, 751, 674, 600]}   # high-pass: jumps, then decays to 0
-    assert ys == expected[SECTION], ys
+    expected = {(0, 16): [56, 239, 496, 726, 887, 974],     # low-pass: climbs toward 1000
+                (0, 24): [56, 240, 497, 727, 887, 974],     # y1 kept 56.457, not 56
+                (1, 16): [1000, 914, 831, 751, 674, 600],   # high-pass: jumps, then decays
+                (1, 24): [1000, 914, 831, 751, 675, 601]}
+    key = (SECTION, STATE_BITS)
+    if key in expected:
+        assert ys == expected[key], ys
 
 
 @cocotb.test()
@@ -159,3 +165,17 @@ async def t8_random_vs_model(dut):
                    in_valid=int(rng.random() < 0.7),
                    rst=int(rng.random() < 0.002),
                    cycle=i)
+
+
+@cocotb.test()
+async def t9_zero_input_settles(dut):
+    """The deadband from step 2.4: signal, then silence. With 16-bit state the output gets
+    stuck at a nonzero constant (section 1: -94). With 24-bit state it must reach exactly 0."""
+    model = await setup(dut)
+    _, x_uv, _ = make_test_signal(seconds=0.1, seed=1)
+    await run(dut, model, np.round(x_uv / LSB_UV).astype(int))
+    tail = await run(dut, model, [0] * 3000)
+    if STATE_BITS >= 24:
+        assert not any(tail[-100:]), f"output never settled to 0: last values {tail[-5:]}"
+    else:
+        dut._log.info(f"16-bit state, after 3000 zeros the output is stuck at {tail[-1]}")

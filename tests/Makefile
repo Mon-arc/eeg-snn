@@ -29,18 +29,21 @@ COMPILE_ARGS += -Pmoving_avg2.WIDTH=$(WIDTH)
 endif
 
 # biquad: one build per filter section. The coefficients come straight from the golden
-# model, so the RTL and the Python always use the same numbers. Usage: make DUT=biquad SECTION=1
+# model, so the RTL and the Python always use the same numbers.
+# Usage: make DUT=biquad SECTION=1 STATE_BITS=24
 ifeq ($(DUT),biquad)
-WIDTH   ?= 16
-SECTION ?= 0
+WIDTH      ?= 16
+SECTION    ?= 0
+STATE_BITS ?= 16
 COEFS   := $(shell python3 -c "import sys; sys.path.insert(0, '$(CURDIR)/../model'); \
              from bandpass_fixed import quantize_coeffs; from design_bandpass import sos; \
              c = quantize_coeffs(sos)[$(SECTION)]; \
              print(' '.join(f'-Pbiquad.{n}={v}' for n, v in zip(['B0','B1','B2','A1','A2'], c)))")
-COMPILE_ARGS += -Pbiquad.WIDTH=$(WIDTH) $(COEFS)
-SIM_BUILD           = sim_build/biquad_s$(SECTION)
-COCOTB_RESULTS_FILE = sim_build/biquad_s$(SECTION)/results.xml
-export BIQUAD_SECTION := $(SECTION)
+COMPILE_ARGS += -Pbiquad.WIDTH=$(WIDTH) -Pbiquad.STATE_BITS=$(STATE_BITS) $(COEFS)
+SIM_BUILD           = sim_build/biquad_s$(SECTION)_w$(STATE_BITS)
+COCOTB_RESULTS_FILE = $(SIM_BUILD)/results.xml
+export BIQUAD_SECTION    := $(SECTION)
+export BIQUAD_STATE_BITS := $(STATE_BITS)
 endif
 
 include $(shell cocotb-config --makefiles)/Makefile.sim

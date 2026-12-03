@@ -55,13 +55,14 @@ $(addprefix test-,$(SIMPLE)): test-%:
 	@rm -rf tests/sim_build/$*
 	@$(RUN) "make -s -C tests DUT=$*" 2>&1 | grep -v "^\[INFO\]"
 
-# The biquad is tested once per filter section (each has different coefficients).
+# The biquad is tested per filter section (different coefficients) and per feedback width:
+# 16-bit state (the original design) and 24-bit (the deadband fix chosen in `make fixed`).
 test-biquad:
 	@rm -rf tests/sim_build/biquad_s*
-	@for s in 0 1; do \
-	  echo "--- biquad section $$s ---"; \
-	  $(RUN) "make -s -C tests DUT=biquad SECTION=$$s" 2>&1 | grep -v "^\[INFO\]" || exit 1; \
-	done
+	@for w in 16 24; do for s in 0 1; do \
+	  echo "--- biquad section $$s, $$w-bit state ---"; \
+	  $(RUN) "make -s -C tests DUT=biquad SECTION=$$s STATE_BITS=$$w" 2>&1 | grep -v "^\[INFO\]" || exit 1; \
+	done; done
 
 # Synthesize one module and print its cell count, e.g. make synth-moving_avg2 (plain `make synth` = lif_neuron)
 synth: synth-lif_neuron
