@@ -1,0 +1,7 @@
+# Verible lint rules for this project (read by verible-verilog-lint and the vis LSP).
+# One rule per line: -rule disables it, +rule=param:value configures it.
+# List all rules: verible-verilog-lint --help_rules=all
+
+# Google style wants CamelCase constants (AccW). This project uses ALL_CAPS_WITH_UNDERSCORES
+# (ACC_W, STATE_BITS), which is just as common in industry. Keep one convention, not both.
+-parameter-name-style

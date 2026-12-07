@@ -1,0 +1,67 @@
+[*] GTKWave save file for `make wave-bandpass` (fake recording through rtl/bandpass.v)
+[*] Rows: numbers (decimal), then analog traces: raw x, after the low-pass (s0_y),
+[*] after the high-pass (y = output), and section 1 feedback register y1 (24 bits = y x 256).
+[*] Comment labels are kept short: long ones widen the name column and push values out of view.
+[*] Flags: @424 = signed decimal; @8420 = analog (step) display, signed; @20000 + "-" rows = make the trace taller.
+[dumpfile] "tests/sim_build/bandpass_demo/bandpass.fst"
+[timestart] 0
+*-36.000000 0
+[size] 1600 900
+[pos] -1 -1
+[treeopen] bandpass.
+[sst_width] 220
+[signals_width] 340
+[sst_expanded] 1
+[sst_vpaned_height] 250
+@28
+bandpass.in_valid
+bandpass.out_valid
+@200
+-numbers
+@424
+bandpass.x[15:0]
+bandpass.s0_y[15:0]
+bandpass.y[15:0]
+bandpass.s1_biquad.y1[23:0]
+@200
+-raw ADC input
+@8420
+bandpass.x[15:0]
+@20000
+-
+-
+-
+-
+-
+@200
+-after low-pass
+@8420
+bandpass.s0_y[15:0]
+@20000
+-
+-
+-
+-
+-
+@200
+-after high-pass
+@8420
+bandpass.y[15:0]
+@20000
+-
+-
+-
+-
+-
+@200
+-feedback y1 (y x 256)
+@8420
+bandpass.s1_biquad.y1[23:0]
+@20000
+-
+-
+-
+-
+-
+[pattern_trace] 1
+[pattern_trace] 0

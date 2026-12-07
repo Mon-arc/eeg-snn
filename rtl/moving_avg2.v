@@ -25,26 +25,26 @@ module moving_avg2 #(
 );
 
     // TODO 1: a register to hold the previous sample, x[n-1]
-		reg signed [WIDTH-1:0] x_nm1;
+    reg signed [WIDTH-1:0] x_nm1;
 
     // TODO 2: the sum x + x[n-1], wide enough that it can't overflow
-		/* verilator lint_off UNUSEDSIGNAL */
-		wire signed [WIDTH:0] sum = x + x_nm1;	
-		/* verilator lint_on UNUSEDSIGNAL */
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire signed [WIDTH:0] sum = x + x_nm1;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // TODO 3: an always @(posedge clk) block implementing the spec above
-		always @(posedge clk) begin
-			if (rst) begin
-				x_nm1 		<= 0;
-				y					<= 0;
-				out_valid <= 1'b0;
-			end else if (in_valid) begin
-				y <= sum[WIDTH:1];	// Explicit truncation for lint warning. Safe & tested in cocotb.
-				x_nm1 <= x;
-				out_valid <= 1'b1;
-			end else begin
-				out_valid <= 1'b0;
-			end
-		end
+    always @(posedge clk) begin
+      if (rst) begin
+        x_nm1     <= 0;
+        y         <= 0;
+        out_valid <= 1'b0;
+      end else if (in_valid) begin
+        y <= sum[WIDTH:1];  // Explicit truncation for lint warning. Safe & tested in cocotb.
+        x_nm1 <= x;
+        out_valid <= 1'b1;
+      end else begin
+        out_valid <= 1'b0;
+      end
+    end
 
 endmodule

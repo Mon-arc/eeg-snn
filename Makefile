@@ -25,7 +25,7 @@ RUN       := docker exec -w $(WORKDIR) $(NAME) bash -lc
 DUTS      := lif_neuron moving_avg2 biquad bandpass
 SIMPLE    := $(filter-out biquad bandpass,$(DUTS))   # these two have their own rules below
 
-.PHONY: up down shell sim test synth lint wave bandpass fixed clean
+.PHONY: up down shell sim test synth lint wave bandpass fixed noise clean demo-bandpass wave-bandpass
 .PHONY: $(addprefix test-,$(DUTS)) $(addprefix synth-,$(DUTS))
 
 up:
@@ -86,6 +86,21 @@ bandpass:
 
 fixed:
 	@$(RUN) "python3 model/analyze_bandpass_fixed.py" 2>&1 | grep -v "^\[INFO\]"
+
+noise:
+	@$(RUN) "python3 model/noise_explore.py" 2>&1 | grep -v "^\[INFO\]"
+
+# Run the fake recording through rtl/bandpass.v at the real 30 kHz rate: checks it against
+# the golden model, plots docs/img/bandpass_rtl.png, and saves a waveform for wave-bandpass.
+demo-bandpass:
+	@rm -rf tests/sim_build/bandpass_demo
+	@$(RUN) "make -s -C tests DUT=bandpass COCOTB_TEST_MODULES=demo_bandpass WAVES=1 \
+	  SIM_BUILD=sim_build/bandpass_demo && python3 model/plot_bandpass_rtl.py" 2>&1 | grep -v "^\[INFO\]"
+
+# Open that waveform with a saved layout (docs/bandpass.gtkw: analog traces of x, mid, y).
+wave-bandpass:
+	@xhost +SI:localuser:$(shell id -un) >/dev/null
+	@docker exec -d -w $(WORKDIR) $(NAME) bash -lc "gtkwave tests/sim_build/bandpass_demo/bandpass.fst docs/bandpass.gtkw"
 
 # Open the waveform in GTKWave on your desktop (via XWayland).
 # xhost only allows your own user account to connect, not everyone.
