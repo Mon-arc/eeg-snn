@@ -22,8 +22,8 @@ WORKDIR   := /foss/designs/eeg-snn
 RUN       := docker exec -w $(WORKDIR) $(NAME) bash -lc
 
 # Modules with cocotb tests (rtl/<name>.v + tests/test_<name>.py)
-DUTS      := lif_neuron moving_avg2 biquad
-SIMPLE    := $(filter-out biquad,$(DUTS))   # biquad has its own rule below (two sections)
+DUTS      := lif_neuron moving_avg2 biquad bandpass
+SIMPLE    := $(filter-out biquad bandpass,$(DUTS))   # these two have their own rules below
 
 .PHONY: up down shell sim test synth lint wave bandpass fixed clean
 .PHONY: $(addprefix test-,$(DUTS)) $(addprefix synth-,$(DUTS))
@@ -64,14 +64,22 @@ test-biquad:
 	  $(RUN) "make -s -C tests DUT=biquad SECTION=$$s STATE_BITS=$$w" 2>&1 | grep -v "^\[INFO\]" || exit 1; \
 	done; done
 
+# The full filter, with 16-bit and 24-bit feedback state.
+test-bandpass:
+	@rm -rf tests/sim_build/bandpass_w*
+	@for w in 16 24; do \
+	  echo "--- bandpass, $$w-bit state ---"; \
+	  $(RUN) "make -s -C tests DUT=bandpass STATE_BITS=$$w" 2>&1 | grep -v "^\[INFO\]" || exit 1; \
+	done
+
 # Synthesize one module and print its cell count, e.g. make synth-moving_avg2 (plain `make synth` = lif_neuron)
 synth: synth-lif_neuron
 $(addprefix synth-,$(DUTS)): synth-%:
-	@$(RUN) "yosys -q -p 'read_verilog rtl/$*.v; synth -top $*; tee -o /dev/stdout stat'" 2>&1 | grep -v "^\[INFO\]"
+	@$(RUN) "yosys -q -p 'read_verilog rtl/*.v; synth -top $*; tee -o /dev/stdout stat'" 2>&1 | grep -v "^\[INFO\]"
 
 # Strict static checks (Verilator) on every RTL file: width mismatches, unused signals, latches...
 lint:
-	@$(RUN) "for f in rtl/*.v; do verilator --lint-only -Wall \$$f && echo \"clean: \$$f\"; done" 2>&1 | grep -v "^\[INFO\]"
+	@$(RUN) "for f in rtl/*.v; do verilator --lint-only -Wall -y rtl \$$f && echo \"clean: \$$f\"; done" 2>&1 | grep -v "^\[INFO\]"
 
 bandpass:
 	@$(RUN) "python3 model/design_bandpass.py" 2>&1 | grep -v "^\[INFO\]"

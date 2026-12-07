@@ -46,4 +46,20 @@ export BIQUAD_SECTION    := $(SECTION)
 export BIQUAD_STATE_BITS := $(STATE_BITS)
 endif
 
+# bandpass: two biquads, so it needs both source files. Coefficients for both sections
+# come from the golden model, as for the biquad. Usage: make DUT=bandpass STATE_BITS=16
+ifeq ($(DUT),bandpass)
+WIDTH      ?= 16
+STATE_BITS ?= 24
+VERILOG_SOURCES = $(RTL_DIR)/bandpass.v $(RTL_DIR)/biquad.v
+COEFS   := $(shell python3 -c "import sys; sys.path.insert(0, '$(CURDIR)/../model'); \
+             from bandpass_fixed import quantize_coeffs; from design_bandpass import sos; \
+             print(' '.join(f'-Pbandpass.S{s}_{n}={v}' for s, c in enumerate(quantize_coeffs(sos)) \
+                            for n, v in zip(['B0','B1','B2','A1','A2'], c)))")
+COMPILE_ARGS += -Pbandpass.WIDTH=$(WIDTH) -Pbandpass.STATE_BITS=$(STATE_BITS) $(COEFS)
+SIM_BUILD           = sim_build/bandpass_w$(STATE_BITS)
+COCOTB_RESULTS_FILE = $(SIM_BUILD)/results.xml
+export BANDPASS_STATE_BITS := $(STATE_BITS)
+endif
+
 include $(shell cocotb-config --makefiles)/Makefile.sim
